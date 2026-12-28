@@ -1,0 +1,75 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg: #ffffff;
+    --panel: #fafafa;
+    --line: #e4e4e7;
+    --text: #18181b;
+    --muted: #71717a;
+  }
+  .dark {
+    --bg: #09090b;
+    --panel: #0f0f11;
+    --line: #27272a;
+    --text: #fafafa;
+    --muted: #a1a1aa;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply antialiased;
+    background: var(--bg);
+    color: var(--text);
+    font-feature-settings: 'cv02', 'cv03', 'cv04';
+  }
+  ::selection {
+    background: rgba(37, 99, 235, 0.25);
+  }
+}
+
+@layer components {
+  .surface {
+    background: var(--panel);
+    border-color: var(--line);
+  }
+  .hairline {
+    border-color: var(--line);
+  }
+  .muted {
+    color: var(--muted);
+  }
+  .btn {
+    @apply inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors;
+    border-color: var(--line);
+  }
+  .btn:hover {
+    background: rgba(127, 127, 127, 0.08);
+  }
+  .btn-primary {
+    @apply inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-white transition-opacity;
+    background: #2563eb;
+  }
+  .btn-primary:hover {
+    opacity: 0.9;
+  }
+  .btn-primary:disabled {
+    opacity: 0.5;
+  }
+  .field {
+    @apply w-full rounded-md border bg-transparent px-3 py-2 text-sm outline-none;
+    border-color: var(--line);
+  }
+  .field:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  }
+  .row-hover:hover {
+    background: rgba(127, 127, 127, 0.05);
+  }
+}
