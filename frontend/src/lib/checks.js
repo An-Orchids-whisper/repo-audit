@@ -58,9 +58,9 @@ export function checkCi(snapshot) {
     return [finding('ci', MEDIUM, 'No CI configuration.', 'nothing runs the tests on a push')]
   }
   const runsTests = workflows.some((p) => /\b(npm (run )?test|pytest|go test|cargo test|mvn test|node --test)\b/.test(snapshot[p]))
-  return runsTests
-    ? [finding('ci', LOW, 'CI runs the tests.', workflows[0])]
-    : [finding('ci', MEDIUM, 'CI exists but never runs the tests.', workflows[0])]
+  // A workflow that runs the tests is the thing we wanted. Nothing to report.
+  if (runsTests) return []
+  return [finding('ci', MEDIUM, 'CI exists but never runs the tests.', workflows[0])]
 }
 
 export function checkSecrets(snapshot) {
@@ -83,10 +83,20 @@ export function checkArtifacts(snapshot) {
   return [finding('artifacts', MEDIUM, `${artifacts.length} committed build or dependency files.`, artifacts.slice(0, 3).join(', '))]
 }
 
+const README_NAMES = ['readme.md', 'readme.markdown', 'readme.rst', 'readme.txt', 'readme']
+
+export function readmePath(snapshot) {
+  const paths = Object.keys(snapshot)
+  const exact = README_NAMES.map((name) => paths.find((p) => p.toLowerCase() === name)).find(Boolean)
+  if (exact) return exact
+  // README.hf.md and README.space.md are variants for a host; the shortest name is the plain one.
+  return paths.filter((p) => /^readme/i.test(p)).sort((a, b) => a.length - b.length)[0] || null
+}
+
 export function checkReadme(snapshot, manifest) {
-  const readmePath = Object.keys(snapshot).find((p) => p.toLowerCase().startsWith('readme'))
-  if (!readmePath) return [finding('readme', HIGH, 'No README.', 'a visitor has no idea how to run this')]
-  const readme = snapshot[readmePath]
+  const path = readmePath(snapshot)
+  if (!path) return [finding('readme', HIGH, 'No README.', 'a visitor has no idea how to run this')]
+  const readme = snapshot[path]
   const findings = []
   if (readme.trim().length < 400) findings.push(finding('readme', MEDIUM, 'README is very short.', `${readme.trim().length} characters`))
   if (!readme.includes('```')) findings.push(finding('readme', MEDIUM, 'README has no code block, so probably no setup commands.', 'show the install and run commands'))
@@ -123,20 +133,29 @@ const ORDER = { [HIGH]: 0, [MEDIUM]: 1, [LOW]: 2 }
 
 export function runChecks(snapshot) {
   const manifest = manifestOf(snapshot)
-  const findings = [
-    ...checkTests(snapshot, manifest),
-    ...checkCi(snapshot),
-    ...checkSecrets(snapshot),
-    ...checkArtifacts(snapshot),
-    ...checkReadme(snapshot, manifest),
-    ...checkInstall(snapshot, manifest),
-    ...checkLicense(snapshot),
+  // A check that finds nothing still ran: it is counted as checked, not as a finding.
+  const checks = [
+    () => checkTests(snapshot, manifest),
+    () => checkCi(snapshot),
+    () => checkSecrets(snapshot),
+    () => checkArtifacts(snapshot),
+    () => checkReadme(snapshot, manifest),
+    () => checkInstall(snapshot, manifest),
+    () => checkLicense(snapshot),
   ]
+  const findings = []
+  let passed = 0
+  for (const check of checks) {
+    const found = check()
+    if (found.length === 0) passed += 1
+    findings.push(...found)
+  }
   const penalty = findings.reduce((total, f) => total + WEIGHTS[f.severity], 0)
   findings.sort((a, b) => ORDER[a.severity] - ORDER[b.severity] || a.check.localeCompare(b.check))
   return {
     score: Math.max(0, 100 - penalty),
     kind: manifest.kind,
+    checks: { run: checks.length, passed },
     counts: {
       [HIGH]: findings.filter((f) => f.severity === HIGH).length,
       [MEDIUM]: findings.filter((f) => f.severity === MEDIUM).length,
