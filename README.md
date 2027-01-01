@@ -1,10 +1,14 @@
 # Repo Health Auditor
 
+<p align="center"><a href="https://an-orchids-whisper.github.io/repo-audit/"><img src="docs/screenshot.png" alt="Repo Health Auditor: 89 out of 100, with the two findings it raised on my own repo" width="900"></a></p>
+
+[![tests](https://github.com/An-Orchids-whisper/repo-audit/actions/workflows/tests.yml/badge.svg)](https://github.com/An-Orchids-whisper/repo-audit/actions/workflows/tests.yml)
+
 Paste a public GitHub repository URL and get a report of what a reviewer would
 notice, with a severity per finding and a score out of 100.
 
-Live: deployed as a static Space, so the page reads the repository from GitHub's
-public API itself.
+Live on GitHub Pages: the page reads the repository from GitHub's public API
+itself, in your browser, with no token.
 
 ## What it checks
 
