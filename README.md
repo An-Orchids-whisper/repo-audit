@@ -1,6 +1,6 @@
 # Repo Health Auditor
 
-<p align="center"><a href="https://an-orchids-whisper.github.io/repo-audit/"><img src="docs/screenshot.png" alt="Repo Health Auditor: 89 out of 100, with the two findings it raised on my own repo" width="900"></a></p>
+<p align="center"><a href="https://an-orchids-whisper.github.io/repo-audit/"><img src="screenshot.png" alt="Repo Health Auditor: 97 out of 100, with the one finding it raised on my own repo" width="900"></a></p>
 
 [![tests](https://github.com/An-Orchids-whisper/repo-audit/actions/workflows/tests.yml/badge.svg)](https://github.com/An-Orchids-whisper/repo-audit/actions/workflows/tests.yml)
 
@@ -15,7 +15,7 @@ itself, in your browser, with no token.
 | check | what it looks at | severity when it fires |
 |---|---|---|
 | tests | test files, and whether `package.json` has a test script | high if none, medium if fewer than three or no script |
-| ci | workflow files, and whether any of them run the tests | medium |
+| ci | workflow files, and whether any of them run the tests | medium if missing, or if the tests never run |
 | secrets | a committed `.env`, an API key or private key in any file | high |
 | artifacts | committed `node_modules`, `dist`, `__pycache__` | medium |
 | readme | length, a code block, a mention of tests, and scripts it promises that do not exist | high if missing, medium otherwise |
@@ -23,7 +23,8 @@ itself, in your browser, with no token.
 | license | a licence file | low |
 
 The score is 100 minus 18 per high, 8 per medium and 3 per low finding, floored
-at zero.
+at zero. A check that passes is counted as checked and is not listed: only
+things that are wrong appear in the report.
 
 ## Why the rules are separate from the fetching
 
@@ -44,12 +45,23 @@ curl -s localhost:8002/api/audit -H 'content-type: application/json' \
   -d '{"repo":"https://github.com/owner/name"}'
 ```
 
-Frontend: `cd frontend && npm install && npm run dev`.
+Frontend, the API-backed development view: `cd frontend && npm install && npm run dev`.
+
+The deployed page is one file, built from `site/`:
+
+```bash
+cd site && npm install && npm run build
+```
+
+That bundles `site/main.jsx` and `site/styles.css` into the `index.html` at the
+repository root, which is what GitHub Pages serves. `site/app.jsx` imports the
+rules from `frontend/src/lib/checks.js`, so the page and the tests cannot drift
+apart.
 
 ## Tests
 
-- `cd backend && .venv/bin/python -m pytest -q` — 12 tests
-- `cd frontend && npm test` — 9 tests on the same rules in JavaScript
+- `cd backend && .venv/bin/python -m pytest -q` — 16 tests
+- `cd frontend && npm test` — 13 tests on the same rules in JavaScript
 
 ## Known gaps
 
