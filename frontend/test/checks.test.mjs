@@ -69,3 +69,31 @@ test('an empty repository scores low but never negative', () => {
   assert.ok(report.score >= 0 && report.score < 60)
   assert.ok(report.counts[HIGH] >= 2)
 })
+
+test('ci that runs the tests is not a finding', () => {
+  assert.equal(severityOf(runChecks(GOOD), 'ci'), undefined)
+})
+
+test('a clean repository has nothing to flag', () => {
+  const report = runChecks(GOOD)
+  assert.deepEqual(report.findings, [])
+  assert.equal(report.score, 100)
+  assert.equal(report.checks.passed, report.checks.run)
+})
+
+test('a passing check is counted as checked, not as a finding', () => {
+  const snapshot = { ...GOOD }
+  delete snapshot.LICENSE
+  const report = runChecks(snapshot)
+  assert.equal(report.checks.run, 7)
+  assert.equal(report.checks.passed, 6)
+  assert.equal(report.score, 97)
+  assert.deepEqual(report.findings.map((f) => f.check), ['license'])
+})
+
+test('the plain README wins over a host-specific variant', () => {
+  const snapshot = { ...GOOD, 'README.hf.md': 'A short note for the model hub. No commands.' }
+  const report = runChecks(snapshot)
+  assert.deepEqual(report.findings, [])
+  assert.equal(report.score, 100)
+})
