@@ -74,3 +74,32 @@ def test_an_empty_repo_scores_low_but_not_negative():
     report = run_checks({})
     assert 0 <= report["score"] < 60
     assert report["counts"][HIGH] >= 2
+
+
+def test_ci_that_runs_the_tests_is_not_a_finding():
+    report = run_checks(GOOD)
+    assert "ci" not in severities(report)
+
+
+def test_a_clean_repo_has_nothing_to_flag():
+    report = run_checks(GOOD)
+    assert report["findings"] == []
+    assert report["score"] == 100
+    assert report["checks"]["passed"] == report["checks"]["run"]
+
+
+def test_a_passing_check_is_counted_as_checked_not_as_a_finding():
+    snapshot = dict(GOOD)
+    snapshot.pop("LICENSE")
+    report = run_checks(snapshot)
+    assert report["checks"] == {"run": 7, "passed": 6}
+    assert report["score"] == 97
+    assert [f["check"] for f in report["findings"]] == ["license"]
+
+
+def test_the_plain_readme_wins_over_a_host_specific_variant():
+    snapshot = dict(GOOD)
+    snapshot["README.hf.md"] = "A short note for the model hub. No commands."
+    report = run_checks(snapshot)
+    assert report["findings"] == []
+    assert report["score"] == 100
