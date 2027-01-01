@@ -84,7 +84,8 @@ def check_ci(snapshot: dict[str, str]) -> list[Finding]:
     )
     if not runs_tests:
         return [Finding("ci", MEDIUM, "CI exists but never runs the tests.", workflows[0])]
-    return [Finding("ci", LOW, "CI runs the tests.", workflows[0])]
+    # A workflow that runs the tests is the thing we wanted. Nothing to report.
+    return []
 
 
 def check_secrets(snapshot: dict[str, str]) -> list[Finding]:
@@ -108,8 +109,22 @@ def check_artifacts(snapshot: dict[str, str]) -> list[Finding]:
     return [Finding("artifacts", MEDIUM, f"{len(artifacts)} committed build or dependency files.", sample)]
 
 
+README_NAMES = ("readme.md", "readme.markdown", "readme.rst", "readme.txt", "readme")
+
+
+def readme_path(snapshot: dict[str, str]) -> str | None:
+    """The plain README, not the variant a host like Hugging Face or Spaces added."""
+    lowered = {p.lower(): p for p in snapshot}
+    for name in README_NAMES:
+        if name in lowered:
+            return lowered[name]
+    variants = sorted((p for p in snapshot if p.lower().startswith("readme")), key=len)
+    return variants[0] if variants else None
+
+
 def check_readme(snapshot: dict[str, str], manifest: dict) -> list[Finding]:
-    readme = next((snapshot[p] for p in snapshot if p.lower().startswith("readme")), None)
+    path = readme_path(snapshot)
+    readme = snapshot[path] if path else None
     if not readme:
         return [Finding("readme", HIGH, "No README.", "a visitor has no idea how to run this")]
     findings = []
@@ -149,7 +164,8 @@ def run_checks(snapshot: dict[str, str]) -> dict:
     """All checks, a score out of 100, and the findings sorted by severity."""
     manifest = _manifest(snapshot)
     findings: list[Finding] = []
-    for check in (
+    passed = 0
+    checks = (
         lambda: check_tests(snapshot, manifest),
         lambda: check_ci(snapshot),
         lambda: check_secrets(snapshot),
@@ -157,8 +173,13 @@ def run_checks(snapshot: dict[str, str]) -> dict:
         lambda: check_readme(snapshot, manifest),
         lambda: check_install(snapshot, manifest),
         lambda: check_license(snapshot),
-    ):
-        findings.extend(check())
+    )
+    # A check that finds nothing still ran: it is counted as checked, not as a finding.
+    for check in checks:
+        found = check()
+        if not found:
+            passed += 1
+        findings.extend(found)
 
     weights = {HIGH: 18, MEDIUM: 8, LOW: 3}
     penalty = sum(weights[f.severity] for f in findings)
@@ -168,6 +189,7 @@ def run_checks(snapshot: dict[str, str]) -> dict:
     return {
         "score": score,
         "kind": manifest.get("kind"),
+        "checks": {"run": len(checks), "passed": passed},
         "files": len(snapshot),
         "counts": {s: sum(1 for f in findings if f.severity == s) for s in (HIGH, MEDIUM, LOW)},
         "findings": [f.to_dict() for f in findings],
